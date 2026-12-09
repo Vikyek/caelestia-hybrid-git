@@ -8,7 +8,7 @@ url="https://github.com/Vikyek/caelestia-hybrid"
 license=('GPL-3.0-or-later')
 depends=(
     'quickshell-git'
-    'caelestia-cli'
+    'midnight-cli-git'
     'qt6-base'
     'qt6-declarative'
     'libqalculate'
