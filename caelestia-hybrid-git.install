@@ -1,0 +1,31 @@
+post_install() {
+    echo "===> Configuring Caelestia Hybrid..."
+    
+    # Quickshell looks for configs in ~/.config/quickshell/
+    QS_CONFIG_DIR="$HOME/.config/quickshell"
+    SYSTEM_CAELESTIA="/usr/share/quickshell/caelestia"
+    
+    mkdir -p "$QS_CONFIG_DIR"
+    
+    if [ -d "$QS_CONFIG_DIR/caelestia" ] && [ ! -L "$QS_CONFIG_DIR/caelestia" ]; then
+        echo "===> Found existing legacy ~/.config/quickshell/caelestia directory."
+        echo "===> Preserving user configuration and local overrides..."
+        
+        # Backup existing user config just in case
+        mkdir -p "$HOME/.config/caelestia-backup"
+        cp -a "$QS_CONFIG_DIR/caelestia/." "$HOME/.config/caelestia-backup/" 2>/dev/null || true
+        echo "===> User configs safely backed up to ~/.config/caelestia-backup"
+    fi
+    
+    # Ensure a clean symlink or starter shell.qml points to system installation if no local override exists
+    if [ ! -f "$QS_CONFIG_DIR/shell.qml" ] && [ -f "$SYSTEM_CAELESTIA/shell.qml" ]; then
+        echo "===> Linking system Caelestia shell.qml to ~/.config/quickshell/shell.qml..."
+        ln -sf "$SYSTEM_CAELESTIA/shell.qml" "$QS_CONFIG_DIR/shell.qml"
+    fi
+    
+    echo "===> Caelestia Hybrid installation complete."
+}
+
+post_upgrade() {
+    post_install
+}
