@@ -1,6 +1,6 @@
 # Maintainer: Vikyek <https://github.com/Vikyek>
 pkgname=caelestia-hybrid-git
-pkgver=r42.g0615945
+pkgver=r3328.gbc30e80
 pkgrel=1
 pkgdesc="One Quickshell desktop shell merging MiDnight Shell and OP-Caelestia on top of upstream Caelestia"
 arch=('x86_64')
@@ -26,6 +26,10 @@ depends=(
     'ttf-material-symbols-variable'
     'ttf-rubik-vf'
     'ttf-cascadia-code-nerd'
+)
+optdepends=(
+    'pacman-contrib: check for official Arch repository updates in Nexus'
+    'flatpak: check for Flatpak updates in Nexus'
 )
 makedepends=(
     'git'
