@@ -76,7 +76,7 @@ jobs:
           if [ -f Makefile ] && grep -qE '^test[[:space:]]*:' Makefile; then
             echo "Running Makefile test target..."
             make test
-          elif find . -maxdepth 4 -name '*.bats' -not -path './.git/*' | grep -q .; then
+          elif find . -maxdepth 4 -name '*.bats' -not -path './.git/*' -print -quit | grep -q .; then
             if ! command -v bats >/dev/null 2>&1; then
               sudo apt-get update -qq && sudo apt-get install -y -qq bats
             fi
