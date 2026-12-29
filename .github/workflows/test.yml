@@ -29,6 +29,16 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v5
 
+      - name: Check for tracked Python bytecode
+        run: |
+          set -euo pipefail
+          tracked_py_cache=$(git ls-files | grep -E '(^|/)__pycache__/|\.py[co]$' || true)
+          if [ -n "$tracked_py_cache" ]; then
+            echo "Error: tracked Python bytecode files detected:" >&2
+            echo "$tracked_py_cache" >&2
+            exit 1
+          fi
+
       - name: Run pre-flight checks
         if: hashFiles('scripts/agent-preflight-check.sh') != ''
         run: bash scripts/agent-preflight-check.sh
@@ -41,9 +51,23 @@ jobs:
             while IFS= read -r f; do
               bash -n "$f"
             done <<< "$sh_files"
-            if command -v shellcheck >/dev/null 2>&1; then
-              echo "$sh_files" | xargs shellcheck || true
+            if ! command -v shellcheck >/dev/null 2>&1; then
+              sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
             fi
+            echo "$sh_files" | xargs shellcheck -S warning || true
+          fi
+
+      - name: Validate scdoc manpages
+        run: |
+          set -euo pipefail
+          scd_files=$(find . -maxdepth 4 -name '*.scd' -not -path './.git/*' | sort)
+          if [ -n "$scd_files" ]; then
+            if ! command -v scdoc >/dev/null 2>&1; then
+              sudo apt-get update -qq && sudo apt-get install -y -qq scdoc
+            fi
+            while IFS= read -r f; do
+              scdoc < "$f" > /dev/null
+            done <<< "$scd_files"
           fi
 
       - name: Auto-detect and run test suite
@@ -52,6 +76,12 @@ jobs:
           if [ -f Makefile ] && grep -qE '^test[[:space:]]*:' Makefile; then
             echo "Running Makefile test target..."
             make test
+          elif find . -maxdepth 4 -name '*.bats' -not -path './.git/*' -print -quit | grep -q .; then
+            if ! command -v bats >/dev/null 2>&1; then
+              sudo apt-get update -qq && sudo apt-get install -y -qq bats
+            fi
+            echo "Running bats test suite..."
+            find . -maxdepth 4 -name '*.bats' -not -path './.git/*' -print0 | sort -z | xargs -0 bats
           elif [ -f Cargo.toml ]; then
             echo "Running cargo test..."
             cargo test --locked || cargo test
