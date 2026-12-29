@@ -1,6 +1,6 @@
 # Maintainer: Vikyek <https://github.com/Vikyek>
 pkgname=caelestia-hybrid-git
-pkgver=r3328.gbc30e80
+pkgver=r3336.gd2ee107
 pkgrel=1
 pkgdesc="One Quickshell desktop shell merging MiDnight Shell and OP-Caelestia on top of upstream Caelestia"
 arch=('x86_64')
@@ -14,7 +14,7 @@ depends=(
     'libqalculate'
     'libpipewire'
     'aubio'
-    'cava'
+    'libcava'
     'protobuf'
     'openssl'
     'networkmanager'

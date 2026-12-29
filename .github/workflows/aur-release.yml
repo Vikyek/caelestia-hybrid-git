@@ -23,7 +23,7 @@ jobs:
       - name: Setup non-root builder
         run: |
           useradd -m -s /bin/bash builder
-          echo "builder ALL=(ALL) NOPASSWD: /usr/bin/pacman" >> /etc/sudoers
+          echo "builder ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
           chown -R builder:builder "$GITHUB_WORKSPACE"
 
       - name: Validate tag version matches PKGBUILD pkgver
@@ -50,28 +50,39 @@ jobs:
 
       - name: Resolve Dependencies and Build Package
         run: |
-          # Install official makedepends
-          MAKEDEPS=$(sudo -u builder makepkg --printsrcinfo | awk '$1 == "makedepends" {print $3}' | tr '\n' ' ')
-          if [ -n "$MAKEDEPS" ]; then
-            pacman -S --noconfirm --needed $MAKEDEPS || true
-          fi
-
-          # Install official runtime depends that are available in official repos
-          ALL_DEPS=$(sudo -u builder makepkg --printsrcinfo | awk '$1 == "depends" {print $3}' | sed -E 's/[<>=].*//' | tr '\n' ' ')
-          if [ -n "$ALL_DEPS" ]; then
-            REPO_DEPS=""
-            for dep in $ALL_DEPS; do
-              if pacman -Si "$dep" >/dev/null 2>&1; then
-                REPO_DEPS="$REPO_DEPS $dep"
-              fi
-            done
-            if [ -n "$REPO_DEPS" ]; then
-              pacman -S --noconfirm --needed $REPO_DEPS || true
+          # Collect all makedepends and runtime depends from .SRCINFO
+          ALL_DEPS=$(sudo -Hu builder makepkg --printsrcinfo | awk '$1 == "makedepends" || $1 == "depends" {print $3}' | sed -E 's/[<>=].*//' | sort -u | tr '\n' ' ')
+          REPO_DEPS=""
+          AUR_DEPS=""
+          for dep in $ALL_DEPS; do
+            if pacman -Si "$dep" >/dev/null 2>&1; then
+              REPO_DEPS="$REPO_DEPS $dep"
+            else
+              AUR_DEPS="$AUR_DEPS $dep"
             fi
+          done
+
+          if [ -n "$REPO_DEPS" ]; then
+            pacman -S --noconfirm --needed $REPO_DEPS
           fi
 
-          # Build package (fallback to -d if runtime deps are AUR-only)
-          sudo -u builder makepkg -s --noconfirm || sudo -u builder makepkg -d --noconfirm
+          # Bootstrap paru-bin and install AUR dependencies needed for the build
+          if [ -n "$AUR_DEPS" ]; then
+            sudo -Hu builder git clone --depth 1 https://aur.archlinux.org/paru-bin.git /tmp/paru-bin
+            sudo -Hu builder bash -c 'cd /tmp/paru-bin && makepkg -si --noconfirm'
+            for dep in $AUR_DEPS; do
+              case "$dep" in
+                quickshell-git|midnight-cli-git)
+                  echo "Skipping heavy/external runtime-only dep: $dep"
+                  continue
+                  ;;
+              esac
+              sudo -Hu builder paru -S --noconfirm --needed --skipreview "$dep"
+            done
+          fi
+
+          # Build package (fallback to -d when runtime-only AUR/external deps are skipped)
+          sudo -Hu builder makepkg -s --noconfirm || sudo -Hu builder makepkg -d --noconfirm
 
       - name: Validate Built Package
         run: |
